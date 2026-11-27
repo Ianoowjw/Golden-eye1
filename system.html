@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Golden Eye IMS – Demo System</title><link rel="icon" href="logo.svg">
+<style>
+:root{--navy:#0F1E33;--gold:#C9A24B;--paper:#F7F5EF;--ink:#1D2837;--mute:#5B6777;--line:#DAD6C8}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);background:var(--paper)}
+button,input,select{font:inherit}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.login{min-height:100vh;display:grid;place-items:center;background:var(--navy);padding:20px}
+.card{background:#fff;border-radius:8px;padding:28px;width:100%;max-width:380px}
+.card img{height:70px;display:block;margin:0 auto 10px}.card h1{font-size:1.2rem;text-align:center;margin:0 0 18px;color:var(--navy)}
+label{display:block;font-weight:600;margin:10px 0 4px}input,select{width:100%;padding:10px;border:1px solid #B9B5A5;border-radius:4px;background:#fff}
+.btn{background:var(--gold);color:var(--navy);border:0;padding:10px 16px;border-radius:4px;font-weight:700;cursor:pointer}
+.btn.s{background:#E6E2D4;color:var(--ink);padding:5px 10px;font-weight:600}.btn.d{background:#F3D9D4;color:#8A2A1C}
+.full{width:100%;margin-top:16px}.err{color:#B4392B;margin:8px 0 0;min-height:1.2em}
+.demo{font-size:.82rem;color:var(--mute);margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{background:var(--navy);color:#fff;padding:16px;display:flex;flex-direction:column;gap:4px}
+aside .b{display:flex;gap:10px;align-items:center;font-weight:700;margin-bottom:10px}aside .b img{height:38px}
+aside button{background:none;border:0;color:#CBD3E0;text-align:left;padding:9px 10px;border-radius:4px;cursor:pointer}
+aside button:hover,aside button.on{background:#1F3A5F;color:#fff}aside .u{margin-top:auto;font-size:.85rem;color:#9FAABC}
+main{padding:24px;min-width:0}h2{margin:0 0 4px;color:var(--navy);font-size:1.5rem}.sub{color:var(--mute);margin:0 0 18px}
+.bar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}.bar input{max-width:280px}
+.wrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%}th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:#EFECE1;font-size:.85rem}td.a{display:flex;gap:6px}.empty{padding:24px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:#fff;border:1px solid var(--line);border-left:5px solid var(--gold);padding:14px;border-radius:6px}
+.stat b{font-size:1.6rem;display:block;color:var(--navy)}.row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.row span:first-child{width:150px}.row i{display:block;height:14px;background:var(--gold);border-radius:3px;min-width:3px}
+dialog{border:0;border-radius:8px;padding:22px;width:min(420px,92vw)}dialog::backdrop{background:#0008}
+.pill{padding:2px 9px;border-radius:99px;background:#E6E2D4;font-size:.8rem}
+@media(max-width:760px){.app{grid-template-columns:1fr}aside{flex-direction:row;flex-wrap:wrap}aside .b,aside .u{width:100%;margin:0}}
+</style></head><body><div id="root"></div>
+<dialog id="dlg"><form id="frm"></form></dialog>
+<script>
+const S=(k,l,t,o)=>[k,l,t||'text',o];
+const M={
+users:{t:'User and Access',r:['admin'],f:[S('name','Full name'),S('username','Username'),S('password','Password'),S('role','Role','select',['admin','hr','accounting','logistics'])]},
+staff:{t:'Staff Management',r:['admin','hr'],f:[S('name','Full name'),S('position','Position'),S('contact','Contact no.'),S('status','Status','select',['Active','On leave','Resigned'])]},
+recruitment:{t:'Recruitment and Requirements',r:['admin','hr'],f:[S('name','Applicant'),S('position','Position applied'),S('req','Requirements','select',['Complete','Incomplete']),S('status','Status','select',['Pending','Interview','Hired','Rejected'])]},
+leave:{t:'Leave Management',r:['admin','hr'],f:[S('name','Employee'),S('type','Leave type','select',['Vacation','Sick','Emergency']),S('from','From','date'),S('to','To','date'),S('status','Status','select',['Pending','Approved','Rejected'])]},
+deployment:{t:'Deployment Management',r:['admin','logistics'],f:[S('name','Security guard'),S('post','Station / post'),S('shift','Shift','select',['Day','Night']),S('start','Start date','date')]},
+incident:{t:'Incident Management',r:['admin','logistics'],f:[S('date','Date','date'),S('post','Station'),S('desc','Description'),S('status','Status','select',['Open','Investigating','Resolved'])]},
+payroll:{t:'Payroll Management',r:['admin','accounting'],f:[S('name','Employee'),S('days','Days worked','number'),S('rate','Daily rate (₱)','number'),S('ded','Deductions (₱)','number')],c:['Net pay (₱)',r=>((r.days*r.rate)-r.ded).toLocaleString()]},
+audit:{t:'Audit Logs',r:['admin'],ro:1,f:[S('time','Time'),S('user','User'),S('act','Action')]}
+};
+const seed=()=>({users:[{id:'1',name:'Administrator',username:'admin',password:'admin123',role:'admin'},{id:'2',name:'HR Manager',username:'hr',password:'hr123',role:'hr'},{id:'3',name:'Accounting Staff',username:'accounting',password:'acc123',role:'accounting'},{id:'4',name:'Logistics Staff',username:'logistics',password:'log123',role:'logistics'}],
+staff:[{id:'s1',name:'Juan Dela Cruz',position:'Security Guard',contact:'0917-000-0001',status:'Active'},{id:'s2',name:'Maria Santos',position:'HR Assistant',contact:'0917-000-0002',status:'Active'}],
+recruitment:[{id:'r1',name:'Pedro Reyes',position:'Security Guard',req:'Incomplete',status:'Pending'}],
+leave:[{id:'l1',name:'Juan Dela Cruz',type:'Sick',from:'2026-12-01',to:'2026-12-03',status:'Pending'}],
+deployment:[{id:'d1',name:'Juan Dela Cruz',post:'Santo Tomas Mall',shift:'Night',start:'2026-11-01'}],
+incident:[{id:'i1',date:'2026-11-20',post:'Santo Tomas Mall',desc:'Unauthorized entry attempt',status:'Open'}],
+payroll:[{id:'p1',name:'Juan Dela Cruz',days:13,rate:610,ded:500}],audit:[]});
+let db,cur=null,page='dash',q='',tab='';
+try{db=JSON.parse(localStorage.getItem('geims'))}catch(e){}
+if(!db)db=seed();
+const save=()=>{try{localStorage.setItem('geims',JSON.stringify(db))}catch(e){}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=s=>document.querySelector(s);
+const log=a=>{db.audit.unshift({id:Date.now()+'',time:new Date().toLocaleString(),user:cur?cur.username:'-',act:a});db.audit=db.audit.slice(0,200);save()};
+function login(){const u=$('#u').value.trim(),p=$('#p').value;const x=db.users.find(a=>a.username===u&&a.password===p);
+ if(!x){$('#e').textContent='Wrong username or password.';return}cur=x;page='dash';log('Logged in');render()}
+function out(){log('Logged out');cur=null;render()}
+function go(p){page=p;q='';render()}
+function render(){
+ if(!cur){$('#root').innerHTML=`<div class="login"><form class="card" onsubmit="event.preventDefault();login()"><img src="logo.svg" alt="Golden Eye logo"><h1>Golden Eye Integrated Management System</h1>
+ <label for="u">Username</label><input id="u" autocomplete="username"><label for="p">Password</label><input id="p" type="password" autocomplete="current-password">
+ <p class="err" id="e"></p><button class="btn full">Log in</button>
+ <div class="demo"><b>Demo accounts</b><br>admin / admin123<br>hr / hr123<br>accounting / acc123<br>logistics / log123</div></form></div>`;return}
+ const nav=Object.keys(M).filter(k=>M[k].r.includes(cur.role));
+ $('#root').innerHTML=`<div class="app"><aside><div class="b"><img src="logo.svg" alt="">Golden Eye</div>
+ <button class="${page=='dash'?'on':''}" onclick="go('dash')">Dashboard and Reports</button>
+ ${nav.map(k=>`<button class="${page==k?'on':''}" onclick="go('${k}')">${M[k].t}</button>`).join('')}
+ <div class="u">${esc(cur.name)} (${cur.role})<br><button onclick="out()">Log out</button>${cur.role=='admin'?'<button onclick="reset()">Reset demo data</button>':''}</div></aside><main id="m"></main></div>`;
+ page=='dash'?dash():mod(page)}
+function dash(){
+ const n=k=>db[k].length,c=(k,f,v)=>db[k].filter(r=>r[f]==v).length;
+ const net=db.payroll.reduce((a,r)=>a+r.days*r.rate-r.ded,0);
+ const bars=[['Staff',n('staff')],['Applicants',n('recruitment')],['Leave requests',n('leave')],['Deployed guards',n('deployment')],['Incidents',n('incident')],['Payroll records',n('payroll')]];
+ const mx=Math.max(1,...bars.map(b=>b[1]));
+ $('#m').innerHTML=`<h2>Dashboard and Reports</h2><p class="sub">Welcome, ${esc(cur.name)}. Summary of agency records.</p>
+ <div class="grid"><div class="stat"><b>${c('staff','status','Active')}</b>Active staff</div><div class="stat"><b>${c('leave','status','Pending')}</b>Pending leave</div>
+ <div class="stat"><b>${n('deployment')}</b>Deployments</div><div class="stat"><b>${c('incident','status','Open')}</b>Open incidents</div>
+ <div class="stat"><b>₱${net.toLocaleString()}</b>Total net payroll</div></div>
+ <div class="wrap" style="padding:16px"><b>Records by module</b>${bars.map(b=>`<div class="row"><span>${b[0]}</span><i style="width:${b[1]/mx*60}%"></i><span>${b[1]}</span></div>`).join('')}</div>`}
+function mod(k){const m=M[k];
+ $('#m').innerHTML=`<h2>${m.t}</h2><p class="sub">Add, edit, search and delete records.</p><div class="bar"><input id="s" placeholder="Search…" aria-label="Search" oninput="q=this.value;tbl('${k}')">${m.ro?'':`<button class="btn" onclick="form('${k}')">Add new</button>`}</div><div class="wrap" id="t"></div>`;tbl(k)}
+function tbl(k){const m=M[k],rows=db[k].filter(r=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
+ $('#t').innerHTML=rows.length?`<table><tr>${m.f.filter(f=>f[0]!='password').map(f=>`<th>${f[1]}</th>`).join('')}${m.c?`<th>${m.c[0]}</th>`:''}${m.ro?'':'<th>Actions</th>'}</tr>
+ ${rows.map(r=>`<tr>${m.f.filter(f=>f[0]!='password').map(f=>`<td>${esc(r[f[0]])}</td>`).join('')}${m.c?`<td><b>${m.c[1](r)}</b></td>`:''}${m.ro?'':`<td class="a"><button class="btn s" onclick="form('${k}','${r.id}')">Edit</button><button class="btn s d" onclick="del('${k}','${r.id}')">Delete</button></td>`}</tr>`).join('')}</table>`:'<div class="empty">No records found.</div>'}
+function form(k,id){const m=M[k],r=id?db[k].find(x=>x.id==id):{};
+ $('#frm').innerHTML=`<h2 style="font-size:1.2rem">${id?'Edit':'Add'} record</h2>${m.f.map(f=>`<label>${f[1]}${f[2]=='select'?`<select name="${f[0]}">${f[3].map(o=>`<option ${r[f[0]]==o?'selected':''}>${o}</option>`).join('')}</select>`:`<input name="${f[0]}" type="${f[2]}" value="${esc(r[f[0]])}" required>`}</label>`).join('')}
+ <div style="display:flex;gap:8px;margin-top:16px"><button class="btn">Save</button><button type="button" class="btn s" onclick="dlg.close()">Cancel</button></div>`;
+ $('#frm').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));m.f.forEach(f=>{if(f[2]=='number')d[f[0]]=+d[f[0]]});
+  if(id)Object.assign(r,d);else db[k].push({id:Date.now()+'',...d});save();log((id?'Edited ':'Added ')+m.t);dlg.close();mod(k)};dlg.showModal()}
+function del(k,id){if(!confirm('Delete this record?'))return;db[k]=db[k].filter(x=>x.id!=id);save();log('Deleted record in '+M[k].t);tbl(k)}
+function reset(){if(confirm('Reset all demo data?')){db=seed();save();cur=null;render()}}
+const dlg=$('#dlg');render();
+</script></body></html>
